@@ -840,6 +840,21 @@
   }
   .rbac-mini-btn.danger { border-color: rgba(244,63,94,0.55); background: rgba(244,63,94,0.16); color: #fda4af; }
   #admin-pass-modal .pc-monitor-rig { max-width: 560px; }
+  #user-mgmt-modal .pc-monitor-rig { max-width: 780px; }
+  .um-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 7px; margin-bottom: 8px; }
+  .um-filter-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .um-filter-btn {
+    border: 1px solid rgba(250,204,21,0.35); background: rgba(18,12,28,0.82); color: #e2e8f0;
+    border-radius: 999px; padding: 4px 10px; font-size: 10px; font-weight: 800; cursor: pointer;
+  }
+  .um-filter-btn.active { background: linear-gradient(135deg, #f59e0b, #be185d); color: #fff; border-color: #fef08a; }
+  .um-perm-row { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; margin-top: 5px; padding-top: 5px; border-top: 1px dashed rgba(255,255,255,0.12); }
+  .um-perm-chip {
+    border: 1px solid rgba(148,163,184,0.35); background: rgba(15,23,42,0.8); color: #94a3b8;
+    border-radius: 999px; padding: 3px 8px; font-size: 10px; font-weight: 800; cursor: pointer;
+  }
+  .um-perm-chip.on { border-color: #34d399; background: rgba(16,185,129,0.22); color: #a7f3d0; }
+  .um-perm-chip.readonly { cursor: default; }
 </style>
 </head>
 <body>
@@ -869,6 +884,7 @@
         <button class="hud-btn" id="btn-open-panel" title="Panel Comercial">🏪 Panel</button>
         <button class="hud-btn" id="btn-toggle-place" title="Entrar o salir de tienda">🚪 Mi Tienda</button>
         <span class="role-pill admin hidden" id="hud-role-badge" title="Rol activo en producción">👑 ADMIN</span>
+        <button class="hud-btn hidden" id="btn-open-user-mgmt" title="Panel de Gestión de Usuarios, Roles y Permisos">👥 Gestión</button>
         <button class="hud-btn" id="btn-open-db" title="Base de datos Firebase, Roles y Moderación">🔗 DB</button>
         <button class="hud-btn active" id="btn-sound" title="Audio">🔊</button>
         <div class="vol-control-pill" title="Subir o bajar volumen (50% = medio)">
@@ -1219,6 +1235,7 @@
           <div style="font-size:12px; font-weight:900; color:#fef08a;">🛡️ PRODUCCIÓN • ROLES, MODERADORES Y SINCRONIZACIÓN</div>
           <div style="display:flex; align-items:center; gap:6px;">
             <span class="role-pill user" id="rbac-my-role-pill">👤 INVITADO</span>
+            <button class="rbac-mini-btn hidden" id="btn-db-open-um">👥 Panel de Usuarios</button>
             <button class="rbac-mini-btn hidden" id="btn-admin-change-pass">🔑 Cambiar Clave Admin</button>
           </div>
         </div>
@@ -1253,55 +1270,97 @@
       <div style="font-size:11px; font-weight:900; color:var(--cyan); margin:10px 0 4px;">🛡️ REGLAS DE PRODUCCIÓN PARA REALTIME DATABASE (ADMIN, MODERADORES Y USUARIOS)</div>
       <div class="code-box" id="fb-rules-preview">{
   "rules": {
+    ".read": false,
+    ".write": false,
     "model_bolivia_mercado24k_v1_db": {
       "roles": {
-        ".read": "auth != null && (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'moderator')",
+        ".read": "auth != null &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/suspended').val() !== true &amp;&amp; (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'moderator')",
         "$uid": {
-          ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || (auth.uid === $uid && ((!data.exists() && newData.child('suspended').val() === false && ((newData.child('role').val() === 'user') || (auth.token.email === 'admin@modelsoft.sbs' && newData.child('role').val() === 'admin'))) || (data.exists() && newData.child('role').val() === data.child('role').val() && newData.child('suspended').val() === data.child('suspended').val()))))"
+          ".read": "auth != null &amp;&amp; auth.uid === $uid",
+          ".write": "auth != null &amp;&amp; (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'moderator' &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/suspended').val() !== true &amp;&amp; ((!data.exists() &amp;&amp; newData.exists() &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/permissions/canCreateUsers').val() === true &amp;&amp; newData.child('role').val() === 'user' &amp;&amp; newData.child('suspended').val() === false) || (data.exists() &amp;&amp; newData.exists() &amp;&amp; data.child('role').val() === 'user' &amp;&amp; newData.child('role').val() === 'user' &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/permissions/canSuspendUsers').val() === true))) || (auth.uid === $uid &amp;&amp; newData.exists() &amp;&amp; ((!data.exists() &amp;&amp; newData.child('suspended').val() === false &amp;&amp; ((newData.child('role').val() === 'user') || (auth.token.email === 'admin@modelsoft.sbs' &amp;&amp; newData.child('role').val() === 'admin'))) || (data.exists() &amp;&amp; data.child('suspended').val() !== true &amp;&amp; newData.child('role').val() === data.child('role').val() &amp;&amp; newData.child('suspended').val() === data.child('suspended').val()))))",
+          ".validate": "newData.hasChildren(['role','suspended']) &amp;&amp; (newData.child('role').val() === 'admin' || newData.child('role').val() === 'moderator' || newData.child('role').val() === 'user') &amp;&amp; newData.child('suspended').isBoolean()"
+        }
+      },
+      "auditLogs": {
+        ".read": "auth != null &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/suspended').val() !== true &amp;&amp; (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'moderator')",
+        ".indexOn": ["timestamp", "targetUid", "byUid"],
+        "$logId": {
+          ".write": "auth != null &amp;&amp; !data.exists() &amp;&amp; newData.exists() &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/suspended').val() !== true &amp;&amp; (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'moderator' &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/permissions/canAuditScores').val() === true))",
+          ".validate": "newData.hasChildren(['targetUid','action','byUid','timestamp']) &amp;&amp; newData.child('byUid').val() === auth.uid &amp;&amp; newData.child('action').isString() &amp;&amp; newData.child('action').val().length &lt;= 160 &amp;&amp; newData.child('timestamp').isNumber()"
         }
       },
       "roleInvites": {
-        ".read": "auth != null",
+        ".read": "auth != null &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin'",
         "$emailKey": {
-          ".write": "auth != null && root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin'"
+          ".read": "auth != null",
+          ".write": "auth != null &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin'",
+          ".validate": "newData.hasChildren(['email','role']) &amp;&amp; newData.child('role').val() === 'moderator' &amp;&amp; newData.child('email').isString() &amp;&amp; newData.child('email').val().length &lt;= 120"
         }
       },
       "presence": {
-        ".read": "auth != null",
+        ".read": "auth != null &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/suspended').val() !== true &amp;&amp; (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'moderator')",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid"
+          ".read": "auth != null &amp;&amp; auth.uid === $uid",
+          ".write": "auth != null &amp;&amp; auth.uid === $uid",
+          ".validate": "newData.hasChildren(['online']) &amp;&amp; newData.child('online').isBoolean() &amp;&amp; (!newData.hasChild('shopName') || (newData.child('shopName').isString() &amp;&amp; newData.child('shopName').val().length &lt;= 40))"
         }
       },
       "broadcast": {
         ".read": true,
-        ".write": "auth != null && (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'moderator')"
+        ".write": "auth != null &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/suspended').val() !== true &amp;&amp; (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'moderator' &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/permissions/canBroadcast').val() === true))",
+        ".validate": "newData.hasChildren(['text','role','sentAt']) &amp;&amp; newData.child('text').isString() &amp;&amp; newData.child('text').val().length &gt; 0 &amp;&amp; newData.child('text').val().length &lt;= 150 &amp;&amp; (newData.child('role').val() === 'admin' || newData.child('role').val() === 'moderator')"
       },
       "players": {
-        ".read": "auth != null && (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'moderator')",
+        ".read": "auth != null &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/suspended').val() !== true &amp;&amp; (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'moderator')",
         "$uid": {
-          ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && (auth.uid === $uid || root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin')"
+          ".read": "auth != null &amp;&amp; auth.uid === $uid",
+          ".write": "auth != null &amp;&amp; (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || (auth.uid === $uid &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/suspended').val() !== true))",
+          "profile": {
+            ".validate": "!newData.hasChild('shopName') || (newData.child('shopName').isString() &amp;&amp; newData.child('shopName').val().length &lt;= 40)",
+            "volume": {
+              ".validate": "newData.isNumber() &amp;&amp; newData.val() &gt;= 0 &amp;&amp; newData.val() &lt;= 1"
+            }
+          },
+          "worlds": {
+            "$worldId": {
+              ".validate": "$worldId.matches(/^mundo([1-9]|10)$/) &amp;&amp; newData.hasChildren(['worldId','worldNum','shopName','capital','worldScore']) &amp;&amp; newData.child('worldId').val() === $worldId &amp;&amp; newData.child('worldNum').isNumber() &amp;&amp; newData.child('worldNum').val() &gt;= 1 &amp;&amp; newData.child('worldNum').val() &lt;= 10 &amp;&amp; newData.child('shopName').isString() &amp;&amp; newData.child('shopName').val().length &lt;= 40 &amp;&amp; newData.child('capital').isNumber() &amp;&amp; newData.child('capital').val() &gt;= 0 &amp;&amp; newData.child('capital').val() &lt;= 9999999 &amp;&amp; newData.child('worldScore').isNumber() &amp;&amp; newData.child('worldScore').val() &gt;= 0 &amp;&amp; newData.child('worldScore').val() &lt;= 999999"
+            }
+          },
+          "sagaSummary": {
+            ".validate": "newData.hasChildren(['uid','shopName','totalSagaScore','worldsCompleted','crownsEarned']) &amp;&amp; newData.child('uid').val() === $uid &amp;&amp; newData.child('totalSagaScore').isNumber() &amp;&amp; newData.child('totalSagaScore').val() &gt;= 0 &amp;&amp; newData.child('totalSagaScore').val() &lt;= 9999999 &amp;&amp; newData.child('worldsCompleted').isNumber() &amp;&amp; newData.child('worldsCompleted').val() &gt;= 0 &amp;&amp; newData.child('worldsCompleted').val() &lt;= 10 &amp;&amp; newData.child('crownsEarned').isNumber() &amp;&amp; newData.child('crownsEarned').val() &gt;= 0 &amp;&amp; newData.child('crownsEarned').val() &lt;= 10"
+          },
+          "$otherPlayerNode": {
+            ".validate": false
+          }
         }
       },
       "nationalQueens": {
         ".read": true,
+        ".indexOn": ["totalSagaScore", "crownsEarned"],
         "$uid": {
-          ".write": "auth != null && (auth.uid === $uid || root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'moderator')",
-          ".validate": "newData.hasChildren(['uid','shopName','totalSagaScore']) && newData.child('totalSagaScore').isNumber() && newData.child('totalSagaScore').val() >= 0 && newData.child('totalSagaScore').val() <= 9999999"
+          ".write": "auth != null &amp;&amp; (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'moderator' &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/suspended').val() !== true) || (auth.uid === $uid &amp;&amp; newData.exists() &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/suspended').val() !== true))",
+          ".validate": "newData.hasChildren(['uid','shopName','totalSagaScore','worldsCompleted','crownsEarned']) &amp;&amp; newData.child('uid').val() === $uid &amp;&amp; newData.child('shopName').isString() &amp;&amp; newData.child('shopName').val().length &lt;= 40 &amp;&amp; newData.child('totalSagaScore').isNumber() &amp;&amp; newData.child('totalSagaScore').val() &gt;= 0 &amp;&amp; newData.child('totalSagaScore').val() &lt;= 9999999 &amp;&amp; newData.child('worldsCompleted').isNumber() &amp;&amp; newData.child('worldsCompleted').val() &gt;= 0 &amp;&amp; newData.child('worldsCompleted').val() &lt;= 10 &amp;&amp; newData.child('crownsEarned').isNumber() &amp;&amp; newData.child('crownsEarned').val() &gt;= 0 &amp;&amp; newData.child('crownsEarned').val() &lt;= 10"
         }
       },
       "campaigns": {
-        ".read": "auth != null",
+        ".read": "auth != null &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/suspended').val() !== true &amp;&amp; (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'moderator')",
+        ".indexOn": ["uid", "worldId", "timestamp"],
         "$recordId": {
-          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid"
+          ".write": "auth != null &amp;&amp; (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || (!data.exists() &amp;&amp; newData.exists() &amp;&amp; newData.child('uid').val() === auth.uid &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/suspended').val() !== true))",
+          ".validate": "newData.hasChildren(['uid','worldId','worldNum','campaignId','playerScore','rivalScore','timestamp']) &amp;&amp; newData.child('uid').val() === auth.uid &amp;&amp; newData.child('worldId').isString() &amp;&amp; newData.child('worldId').val().matches(/^mundo([1-9]|10)$/) &amp;&amp; newData.child('worldNum').isNumber() &amp;&amp; newData.child('worldNum').val() &gt;= 1 &amp;&amp; newData.child('worldNum').val() &lt;= 10 &amp;&amp; newData.child('playerScore').isNumber() &amp;&amp; newData.child('playerScore').val() &gt;= 0 &amp;&amp; newData.child('playerScore').val() &lt;= 50000"
         }
       },
       "galas": {
-        ".read": "auth != null",
+        ".read": "auth != null &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/suspended').val() !== true &amp;&amp; (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'moderator')",
+        ".indexOn": ["uid", "worldId", "timestamp"],
         "$galaId": {
-          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid"
+          ".write": "auth != null &amp;&amp; (root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/role').val() === 'admin' || (!data.exists() &amp;&amp; newData.exists() &amp;&amp; newData.child('uid').val() === auth.uid &amp;&amp; root.child('model_bolivia_mercado24k_v1_db/roles/' + auth.uid + '/suspended').val() !== true))",
+          ".validate": "newData.hasChildren(['uid','worldId','worldNum','campaignId','playerScore','rivalScore','timestamp']) &amp;&amp; newData.child('uid').val() === auth.uid &amp;&amp; newData.child('worldId').isString() &amp;&amp; newData.child('worldId').val().matches(/^mundo([1-9]|10)$/) &amp;&amp; newData.child('worldNum').isNumber() &amp;&amp; newData.child('worldNum').val() &gt;= 1 &amp;&amp; newData.child('worldNum').val() &lt;= 10 &amp;&amp; newData.child('playerScore').isNumber() &amp;&amp; newData.child('playerScore').val() &gt;= 0 &amp;&amp; newData.child('playerScore').val() &lt;= 50000"
         }
+      },
+      "$other": {
+        ".read": false,
+        ".write": false
       }
     }
   }
@@ -1320,6 +1379,80 @@
 
   <!-- ANUNCIO GLOBAL EN VIVO (MODERADORES & ADMIN) -->
   <div id="global-broadcast-bar" role="status" aria-live="polite"></div>
+
+  <!-- PANEL DE GESTIÓN DE USUARIOS, ROLES Y PERMISOS (ADMIN & MODERADOR — PC PLATEADA) -->
+  <div class="modal-screen hidden" id="user-mgmt-modal">
+    <div class="pc-monitor-rig">
+    <div class="pc-monitor-bezel">
+      <div class="pc-webcam-bar"><span class="pc-webcam-lens"></span><span class="pc-webcam-led"></span></div>
+      <div class="modal-box wide">
+        <div class="pc-os-bar">
+          <div class="pc-dots"><i style="background:#c45a46;"></i><i style="background:#d4a34a;"></i><i style="background:#2d8a64;"></i></div>
+          <div class="pc-os-label">🖥️ PC SILVER • GESTIÓN DE USUARIOS, ROLES Y PERMISOS</div>
+          <button class="hud-btn" id="btn-close-um" style="padding:3px 9px; font-size:10px; border-radius:99px;">✕ Cerrar</button>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+          <h2 style="font-size:15px; color:#fef08a; margin:0;">👥 Panel de Gestión de Usuarios y Roles</h2>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="role-pill user" id="um-role-badge">👤 USUARIO</span>
+            <span id="um-perms-summary" style="font-size:10px; color:#7dd3fc; font-weight:700;"></span>
+          </div>
+        </div>
+
+        <!-- CREAR NUEVO USUARIO (ADMIN PRINCIPAL O MODERADOR AUTORIZADO) -->
+        <div class="rbac-section" id="um-create-section" style="margin-top:0; margin-bottom:10px;">
+          <div style="font-size:11px; font-weight:900; color:#fbbf24; margin-bottom:6px;">➕ CREAR NUEVO USUARIO EN FIREBASE (SIN CERRAR TU SESIÓN)</div>
+          <div id="um-create-lock-msg" class="status-box warn hidden" style="margin-bottom:6px;">🔒 Tu cuenta de Moderador requiere autorización del <strong>Administrador Principal</strong> (permiso <code>Crear Usuarios</code>) para registrar nuevos usuarios.</div>
+          <div id="um-create-form">
+            <div class="um-grid">
+              <input type="email" class="field-input" id="um-new-email" placeholder="Correo del nuevo usuario" style="margin-bottom:0;" />
+              <input type="text" class="field-input" id="um-new-shop" placeholder="Nombre de Boutique / Jugadora" style="margin-bottom:0;" />
+              <input type="password" class="field-input" id="um-new-pass" placeholder="Contraseña inicial (mín. 8 car. fuerte)" style="margin-bottom:0;" />
+              <select class="field-input" id="um-new-role" style="margin-bottom:0;">
+                <option value="user">✨ Rol: Usuario / Jugadora</option>
+                <option value="moderator" id="um-opt-mod">🛡️ Rol: Moderador</option>
+              </select>
+            </div>
+            <div id="um-new-mod-perms" class="um-perm-row hidden" style="margin-bottom:7px;">
+              <span style="font-size:10px; color:#fbbf24; font-weight:800; align-self:center;">Permisos iniciales del Moderador:</span>
+              <label style="font-size:10px; color:#e2e8f0; display:flex; align-items:center; gap:4px;"><input type="checkbox" id="um-perm-create" /> Crear Usuarios</label>
+              <label style="font-size:10px; color:#e2e8f0; display:flex; align-items:center; gap:4px;"><input type="checkbox" id="um-perm-suspend" checked /> Suspender</label>
+              <label style="font-size:10px; color:#e2e8f0; display:flex; align-items:center; gap:4px;"><input type="checkbox" id="um-perm-broadcast" checked /> Anuncios</label>
+              <label style="font-size:10px; color:#e2e8f0; display:flex; align-items:center; gap:4px;"><input type="checkbox" id="um-perm-audit" checked /> Auditar</label>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <span id="um-create-msg" style="font-size:11px; color:#34d399; font-weight:700;"></span>
+              <button class="primary-btn" id="btn-um-create-user" style="padding:8px 16px; font-size:11px;">✨ Crear Usuario en Producción</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- DIRECTORIO EN VIVO DE USUARIOS, ROLES Y PERMISOS -->
+        <div class="rbac-section" style="margin-top:0;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+            <div style="font-size:11px; font-weight:900; color:#34d399;">🌐 DIRECTORIO EN TIEMPO REAL (<span id="um-total-count">0</span> CUENTAS • <span id="um-online-count">0</span> EN LÍNEA)</div>
+            <input type="text" class="field-input" id="um-search-input" placeholder="Buscar por correo o boutique..." style="width:210px; padding:5px 10px; font-size:11px; margin-bottom:0;" />
+          </div>
+          <div class="um-filter-row" id="um-filter-row">
+            <button class="um-filter-btn active" data-umfilter="all">Todos</button>
+            <button class="um-filter-btn" data-umfilter="admin">👑 Admin</button>
+            <button class="um-filter-btn" data-umfilter="moderator">🛡️ Moderadores</button>
+            <button class="um-filter-btn" data-umfilter="user">✨ Usuarios</button>
+          </div>
+          <div id="um-directory-list" style="max-height:220px; overflow-y:auto;"></div>
+        </div>
+      </div>
+      <div class="pc-monitor-chin">
+        <span class="pc-chin-brand">MODEL BOLIVIA • IAM PRODUCTION</span>
+        <span class="pc-power-led"><i></i> LIVE SYNC</span>
+      </div>
+    </div>
+    <div class="pc-stand-neck"></div>
+    <div class="pc-stand-foot"></div>
+    <div class="pc-desk-ledge"><span class="pc-kb-mini"></span><span class="pc-mouse-mini"></span></div>
+    </div>
+  </div>
 
   <!-- CAMBIO OBLIGATORIO DE CONTRASEÑA ADMINISTRADOR PRINCIPAL (PC PLATEADA) -->
   <div class="modal-screen hidden" id="admin-pass-modal">
@@ -1462,6 +1595,11 @@
   function emailToKey(em) {
     return String(em || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
   }
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
   function validateStrongPassword(pw) {
     if (!pw || pw.length < 8) return 'La contraseña debe tener al menos 8 caracteres.';
     if (!/[A-Z]/.test(pw)) return 'Incluye al menos una letra MAYÚSCULA.';
@@ -1478,6 +1616,14 @@
   let currentUid = '';
   let currentEmail = '';
   let currentRole = 'guest'; // 'admin' | 'moderator' | 'user' | 'guest'
+  let currentPermissions = { canCreateUsers: false, canSuspendUsers: false, canBroadcast: false, canAuditScores: false };
+  let umFilterRole = 'all';
+
+  function hasPermission(permKey) {
+    if (currentRole === 'admin') return true;
+    if (currentRole === 'moderator') return Boolean(currentPermissions && currentPermissions[permKey]);
+    return false;
+  }
   let pendingPasswordChange = false;
   let syncDebounceTimer = null;
   let syncInFlight = false;
@@ -1516,12 +1662,16 @@
       hudBadge.className = 'role-pill ' + (isAdmin ? 'admin' : 'moderator') + (isStaff ? '' : ' hidden');
       hudBadge.textContent = isAdmin ? '👑 ADMIN' : '🛡️ MOD';
     }
+    const btnUmHud = document.getElementById('btn-open-user-mgmt');
+    if (btnUmHud) btnUmHud.classList.toggle('hidden', !isStaff);
+    const btnDbUm = document.getElementById('btn-db-open-um');
+    if (btnDbUm) btnDbUm.classList.toggle('hidden', !isStaff);
     if (modalPill) {
       modalPill.className = 'role-pill ' + (isAdmin ? 'admin' : (isMod ? 'moderator' : 'user'));
       modalPill.textContent = isAdmin ? '👑 ADMIN PRINCIPAL' : (isMod ? '🛡️ MODERADOR' : (currentUid ? '✨ JUGADORA' : '👤 INVITADO'));
     }
     if (adminCtrl) adminCtrl.classList.toggle('hidden', !isAdmin);
-    if (modCtrl) modCtrl.classList.toggle('hidden', !isStaff);
+    if (modCtrl) modCtrl.classList.toggle('hidden', !hasPermission('canBroadcast'));
     if (usersWrap) usersWrap.classList.toggle('hidden', !isStaff);
     if (btnPass) btnPass.classList.toggle('hidden', !isAdmin);
     if (statusTxt) {
@@ -1536,6 +1686,7 @@
       }
     }
     renderRbacUsersList();
+    renderUserManagementModal();
   }
 
   function renderRbacUsersList() {
@@ -1574,7 +1725,7 @@
       meta.className = 'rbac-user-meta';
       const roleCls = u.role === 'admin' ? 'admin' : (u.role === 'moderator' ? 'moderator' : 'user');
       const roleTxt = u.role === 'admin' ? '👑 ADMIN' : (u.role === 'moderator' ? '🛡️ MOD' : '✨ USER');
-      meta.innerHTML = `<span>${u.online ? '🟢' : '⚪'}</span><span class="role-pill ${roleCls}">${roleTxt}</span><strong>${u.shopName}</strong><span style="color:#94a3b8;">${u.email}</span>${u.suspended ? '<span style="color:#fda4af;font-weight:800;">[SUSPENDIDO]</span>' : ''}`;
+      meta.innerHTML = `<span>${u.online ? '🟢' : '⚪'}</span><span class="role-pill ${roleCls}">${roleTxt}</span><strong>${escapeHtml(u.shopName)}</strong><span style="color:#94a3b8;">${escapeHtml(u.email)}</span>${u.suspended ? '<span style="color:#fda4af;font-weight:800;">[SUSPENDIDO]</span>' : ''}`;
       row.appendChild(meta);
 
       if (isAdmin && u.role !== 'admin') {
@@ -1615,7 +1766,7 @@
   }
 
   async function toggleUserSuspended(uid, suspended) {
-    if (currentRole !== 'admin' || !fbDb) return;
+    if (!hasPermission('canSuspendUsers') || !fbDb) return;
     try {
       await fbDb.ref(DB_NAMESPACE + '/roles/' + uid).update({ suspended: Boolean(suspended), updatedAt: Date.now() });
       pushConsoleLog(suspended ? '🚫 Cuenta suspendida por administración.' : '✅ Cuenta reactivada por administración.');
@@ -1646,11 +1797,22 @@
     const presRef = fbDb.ref(DB_NAMESPACE + '/presence');
     trackListener(rolesRef, 'value', (snap) => {
       cachedRolesMap = snap.val() || {};
+      if (currentUid && cachedRolesMap[currentUid]) {
+        const me = cachedRolesMap[currentUid];
+        currentRole = me.role || currentRole;
+        currentPermissions = currentRole === 'admin'
+          ? { canCreateUsers: true, canSuspendUsers: true, canBroadcast: true, canAuditScores: true }
+          : Object.assign({ canCreateUsers: false, canSuspendUsers: false, canBroadcast: false, canAuditScores: false }, me.permissions || {});
+        updateRoleUI();
+        return;
+      }
       renderRbacUsersList();
+      renderUserManagementModal();
     });
     trackListener(presRef, 'value', (snap) => {
       cachedPresenceMap = snap.val() || {};
       renderRbacUsersList();
+      renderUserManagementModal();
     });
   }
 
@@ -1701,6 +1863,9 @@
     }
 
     currentRole = rec.role || 'user';
+    currentPermissions = currentRole === 'admin'
+      ? { canCreateUsers: true, canSuspendUsers: true, canBroadcast: true, canAuditScores: true }
+      : Object.assign({ canCreateUsers: false, canSuspendUsers: false, canBroadcast: false, canAuditScores: false }, rec.permissions || {});
     updateRoleUI();
 
     // Registrar presencia en tiempo real con onDisconnect limpio
@@ -6846,7 +7011,7 @@
   }
 
   function closeAllModals() {
-    ['start-modal', 'commercial-modal', 'console-modal', 'db-modal', 'result-modal', 'saga-modal'].forEach((id) => {
+    ['start-modal', 'commercial-modal', 'console-modal', 'db-modal', 'result-modal', 'saga-modal', 'user-mgmt-modal'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -7132,7 +7297,7 @@
       nBody.innerHTML = rows.slice(0, 10).map((r, i) => `
         <tr class="${r.isPlayer ? 'is-player' : ''}">
           <td>${i === 0 ? '👑 #1' : ('#' + (i + 1))}</td>
-          <td><strong>${r.shopName || 'Comercio 24K'}</strong><br><small style="color:var(--muted)">${r.modelName || 'Modelo Reina'}</small></td>
+          <td><strong>${escapeHtml(r.shopName || 'Comercio 24K')}</strong><br><small style="color:var(--muted)">${escapeHtml(r.modelName || 'Modelo Reina')}</small></td>
           <td style="color:var(--gold)">Bs. ${Math.round(r.totalBusinessCapital || 0).toLocaleString()}</td>
           <td>${r.worldsCompleted || 0}/10 • ${r.crownsEarned || 0} 👑</td>
           <td style="color:var(--cyan); font-weight:900;">${Math.round(r.totalSagaScore || 0).toLocaleString()} pts</td>
@@ -7383,8 +7548,275 @@
     showShopToast('👤 Rol de moderador revocado: ' + em);
   });
 
+  // =========================================================================
+  // PANEL DE GESTIÓN DE USUARIOS, ROLES Y PERMISOS (ADMIN & MODERADOR)
+  // =========================================================================
+  async function updateModeratorPermission(uid, permKey, value) {
+    if (currentRole !== 'admin' || !fbDb) return;
+    try {
+      await fbDb.ref(DB_NAMESPACE + '/roles/' + uid + '/permissions/' + permKey).set(Boolean(value));
+      await fbDb.ref(DB_NAMESPACE + '/roles/' + uid + '/updatedAt').set(Date.now());
+      showShopToast('🔐 Permiso actualizado en vivo');
+    } catch (e) {
+      showShopToast('⚠️ Error actualizando permiso');
+    }
+  }
+
+  async function logModerationAudit(targetUid, targetEmail, actionTxt) {
+    if (!fbDb || !hasPermission('canAuditScores')) return;
+    try {
+      await fbDb.ref(DB_NAMESPACE + '/auditLogs').push({
+        targetUid,
+        targetEmail: targetEmail || '',
+        action: actionTxt,
+        byUid: currentUid,
+        byEmail: currentEmail || currentRole,
+        byRole: currentRole,
+        timestamp: Date.now()
+      });
+      showShopToast('🚩 Registro de auditoría guardado en Firebase');
+    } catch (e) {
+      showShopToast('⚠️ Error guardando auditoría');
+    }
+  }
+
+  function renderUserManagementModal() {
+    const badge = document.getElementById('um-role-badge');
+    const permsEl = document.getElementById('um-perms-summary');
+    const lockMsg = document.getElementById('um-create-lock-msg');
+    const createForm = document.getElementById('um-create-form');
+    const optMod = document.getElementById('um-opt-mod');
+    const modPermsRow = document.getElementById('um-new-mod-perms');
+    const roleSel = document.getElementById('um-new-role');
+    const dirList = document.getElementById('um-directory-list');
+    const totalEl = document.getElementById('um-total-count');
+    const onlineEl = document.getElementById('um-online-count');
+    if (!dirList) return;
+
+    const isAdmin = currentRole === 'admin';
+    const isMod = currentRole === 'moderator';
+    const canCreate = hasPermission('canCreateUsers');
+
+    if (badge) {
+      badge.className = 'role-pill ' + (isAdmin ? 'admin' : (isMod ? 'moderator' : 'user'));
+      badge.textContent = isAdmin ? '👑 ADMIN PRINCIPAL' : (isMod ? '🛡️ MODERADOR' : '👤 USUARIO');
+    }
+    if (permsEl) {
+      if (isAdmin) {
+        permsEl.textContent = 'Control total: Roles • Permisos • Crear Usuarios • Suspender • Anuncios';
+      } else if (isMod) {
+        const active = [];
+        if (currentPermissions.canCreateUsers) active.push('Crear Usuarios');
+        if (currentPermissions.canSuspendUsers) active.push('Suspender');
+        if (currentPermissions.canBroadcast) active.push('Anuncios');
+        if (currentPermissions.canAuditScores) active.push('Auditar');
+        permsEl.textContent = 'Permisos autorizados: ' + (active.length ? active.join(' • ') : 'Solo lectura');
+      } else {
+        permsEl.textContent = '';
+      }
+    }
+
+    if (lockMsg) lockMsg.classList.toggle('hidden', canCreate);
+    if (createForm) createForm.classList.toggle('hidden', !canCreate);
+    if (optMod) optMod.disabled = !isAdmin;
+    if (!isAdmin && roleSel) roleSel.value = 'user';
+    if (modPermsRow && roleSel) {
+      modPermsRow.classList.toggle('hidden', !(isAdmin && roleSel.value === 'moderator'));
+    }
+
+    const q = ((document.getElementById('um-search-input') && document.getElementById('um-search-input').value) || '').trim().toLowerCase();
+    const uids = new Set([...Object.keys(cachedRolesMap), ...Object.keys(cachedPresenceMap)]);
+    let onlineCount = 0;
+    const rows = [];
+    uids.forEach((uid) => {
+      const r = cachedRolesMap[uid] || {};
+      const p = cachedPresenceMap[uid] || {};
+      const online = Boolean(p.online);
+      if (online) onlineCount++;
+      const role = r.role || 'user';
+      const email = r.email || p.email || uid.slice(0, 12);
+      const shopName = p.shopName || r.shopName || 'Boutique 24K';
+      if (umFilterRole !== 'all' && role !== umFilterRole) return;
+      if (q && !email.toLowerCase().includes(q) && !shopName.toLowerCase().includes(q)) return;
+      rows.push({ uid, email, shopName, role, suspended: Boolean(r.suspended), permissions: r.permissions || {}, online });
+    });
+
+    if (totalEl) totalEl.textContent = String(uids.size);
+    if (onlineEl) onlineEl.textContent = String(onlineCount);
+
+    if (!rows.length) {
+      dirList.innerHTML = '<div style="font-size:11px; color:#94a3b8; padding:8px;">No se encontraron usuarios con ese filtro.</div>';
+      return;
+    }
+
+    rows.sort((a, b) => (a.role === 'admin' ? -1 : b.role === 'admin' ? 1 : (b.online ? 1 : 0) - (a.online ? 1 : 0)));
+    dirList.innerHTML = '';
+    rows.slice(0, 60).forEach((u) => {
+      const card = document.createElement('div');
+      card.className = 'rbac-user-row';
+      const meta = document.createElement('div');
+      meta.className = 'rbac-user-meta';
+      const roleCls = u.role === 'admin' ? 'admin' : (u.role === 'moderator' ? 'moderator' : 'user');
+      const roleTxt = u.role === 'admin' ? '👑 ADMIN' : (u.role === 'moderator' ? '🛡️ MOD' : '✨ USER');
+      meta.innerHTML = `<span>${u.online ? '🟢' : '⚪'}</span><span class="role-pill ${roleCls}">${roleTxt}</span><strong>${escapeHtml(u.shopName)}</strong><span style="color:#94a3b8;">${escapeHtml(u.email)}</span>${u.suspended ? '<span style="color:#fda4af;font-weight:800;">[SUSPENDIDO]</span>' : ''}`;
+      card.appendChild(meta);
+
+      const acts = document.createElement('div');
+      acts.className = 'rbac-user-acts';
+
+      if (isAdmin && u.role !== 'admin') {
+        const bRole = document.createElement('button');
+        bRole.className = 'rbac-mini-btn';
+        bRole.textContent = u.role === 'moderator' ? '👤 Quitar Mod' : '🛡️ Hacer Mod';
+        bRole.addEventListener('click', () => setUserRoleByUid(u.uid, u.email, u.role === 'moderator' ? 'user' : 'moderator'));
+        acts.appendChild(bRole);
+      }
+
+      const canSuspTarget = (isAdmin && u.role !== 'admin') || (isMod && hasPermission('canSuspendUsers') && u.role === 'user');
+      if (canSuspTarget) {
+        const bSusp = document.createElement('button');
+        bSusp.className = 'rbac-mini-btn danger';
+        bSusp.textContent = u.suspended ? '✅ Activar' : '🚫 Suspender';
+        bSusp.addEventListener('click', () => toggleUserSuspended(u.uid, !u.suspended));
+        acts.appendChild(bSusp);
+      }
+
+      if ((isAdmin || (isMod && hasPermission('canAuditScores'))) && u.role === 'user') {
+        const bAud = document.createElement('button');
+        bAud.className = 'rbac-mini-btn';
+        bAud.textContent = '🚩 Auditar';
+        bAud.addEventListener('click', () => logModerationAudit(u.uid, u.email, 'Revisión de puntaje y actividad'));
+        acts.appendChild(bAud);
+      }
+      if (acts.childNodes.length) card.appendChild(acts);
+
+      // Permisos granulares del Moderador (editables solo por Admin Principal)
+      if (u.role === 'moderator') {
+        const pRow = document.createElement('div');
+        pRow.className = 'um-perm-row';
+        const permDefs = [
+          ['canCreateUsers', '➕ Crear Usuarios'],
+          ['canSuspendUsers', '🚫 Suspender'],
+          ['canBroadcast', '📣 Anuncios'],
+          ['canAuditScores', '🚩 Auditar']
+        ];
+        permDefs.forEach(([pk, plabel]) => {
+          const on = Boolean(u.permissions && u.permissions[pk]);
+          const chip = document.createElement('button');
+          chip.className = 'um-perm-chip' + (on ? ' on' : '') + (isAdmin ? '' : ' readonly');
+          chip.textContent = (on ? '✅ ' : '⬜ ') + plabel;
+          if (isAdmin) {
+            chip.addEventListener('click', () => updateModeratorPermission(u.uid, pk, !on));
+          }
+          pRow.appendChild(chip);
+        });
+        card.appendChild(pRow);
+      }
+
+      dirList.appendChild(card);
+    });
+  }
+
+  function openUserManagementModal() {
+    if (currentRole !== 'admin' && currentRole !== 'moderator') {
+      showShopToast('🔒 Acceso exclusivo para Administración y Moderación');
+      return;
+    }
+    closeAllModals();
+    renderUserManagementModal();
+    document.getElementById('user-mgmt-modal').classList.remove('hidden');
+  }
+
+  document.getElementById('btn-open-user-mgmt').addEventListener('click', openUserManagementModal);
+  document.getElementById('btn-db-open-um').addEventListener('click', openUserManagementModal);
+  document.getElementById('btn-close-um').addEventListener('click', () => {
+    document.getElementById('user-mgmt-modal').classList.add('hidden');
+  });
+  document.getElementById('um-new-role').addEventListener('change', () => renderUserManagementModal());
+  document.getElementById('um-search-input').addEventListener('input', () => renderUserManagementModal());
+  document.querySelectorAll('#um-filter-row .um-filter-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      umFilterRole = btn.getAttribute('data-umfilter') || 'all';
+      document.querySelectorAll('#um-filter-row .um-filter-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      renderUserManagementModal();
+    });
+  });
+
+  // Crear nuevo usuario en Firebase Auth mediante app secundaria sin cerrar la sesión del Admin/Moderador
+  document.getElementById('btn-um-create-user').addEventListener('click', async () => {
+    const msg = document.getElementById('um-create-msg');
+    if (!hasPermission('canCreateUsers')) {
+      msg.style.color = '#fda4af'; msg.textContent = '🔒 No tienes autorización del Administrador Principal para crear usuarios.';
+      return;
+    }
+    if (!fbDb || !NEW_FIREBASE_CONFIG.apiKey) {
+      msg.style.color = '#fda4af'; msg.textContent = '⚠️ Conecta Firebase Producción primero.';
+      return;
+    }
+    const email = (document.getElementById('um-new-email').value || '').trim().toLowerCase();
+    const shopName = (document.getElementById('um-new-shop').value || '').trim() || 'Boutique 24K';
+    const pass = (document.getElementById('um-new-pass').value || '').trim();
+    const reqRole = currentRole === 'admin' ? (document.getElementById('um-new-role').value || 'user') : 'user';
+    const safeRole = reqRole === 'moderator' ? 'moderator' : 'user';
+
+    if (!email || !email.includes('@')) { msg.style.color = '#fda4af'; msg.textContent = 'Ingresa un correo electrónico válido.'; return; }
+    const pwErr = validateStrongPassword(pass);
+    if (pwErr) { msg.style.color = '#fda4af'; msg.textContent = pwErr; return; }
+
+    msg.style.color = '#facc15'; msg.textContent = 'Creando usuario en Firebase Producción...';
+    let secApp = null;
+    try {
+      const secName = 'mb_user_creator_app';
+      const oldSec = (firebase.apps || []).find((a) => a.name === secName);
+      if (oldSec) { try { await oldSec.delete(); } catch (e) {} }
+      secApp = firebase.initializeApp(NEW_FIREBASE_CONFIG, secName);
+      const secAuth = secApp.auth();
+      const cred = await secAuth.createUserWithEmailAndPassword(email, pass);
+      const newUid = cred.user.uid;
+      try { await secAuth.signOut(); } catch (e) {}
+      try { await secApp.delete(); } catch (e) {}
+
+      const perms = safeRole === 'moderator' ? {
+        canCreateUsers: Boolean(document.getElementById('um-perm-create').checked),
+        canSuspendUsers: Boolean(document.getElementById('um-perm-suspend').checked),
+        canBroadcast: Boolean(document.getElementById('um-perm-broadcast').checked),
+        canAuditScores: Boolean(document.getElementById('um-perm-audit').checked)
+      } : { canCreateUsers: false, canSuspendUsers: false, canBroadcast: false, canAuditScores: false };
+
+      await fbDb.ref(DB_NAMESPACE + '/roles/' + newUid).set({
+        uid: newUid,
+        email,
+        shopName,
+        role: safeRole,
+        permissions: perms,
+        suspended: false,
+        createdBy: currentUid,
+        createdByRole: currentRole,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      });
+
+      if (safeRole === 'moderator') {
+        await fbDb.ref(DB_NAMESPACE + '/roleInvites/' + emailToKey(email)).set({
+          email, role: 'moderator', grantedBy: currentUid, updatedAt: Date.now()
+        });
+      }
+
+      document.getElementById('um-new-email').value = '';
+      document.getElementById('um-new-shop').value = '';
+      document.getElementById('um-new-pass').value = '';
+      msg.style.color = '#34d399';
+      msg.textContent = '✅ Usuario creado y sincronizado (' + email + ' • ' + safeRole.toUpperCase() + ')';
+      showShopToast('✅ Nuevo usuario creado en Firebase');
+    } catch (err) {
+      if (secApp) { try { await secApp.delete(); } catch (e) {} }
+      msg.style.color = '#fda4af';
+      msg.textContent = '⚠️ ' + (err && err.message ? err.message : 'No se pudo crear el usuario.');
+    }
+  });
+
   document.getElementById('btn-send-broadcast').addEventListener('click', async () => {
-    if (currentRole !== 'admin' && currentRole !== 'moderator') return;
+    if (!hasPermission('canBroadcast')) { showShopToast('🔒 Requiere permiso de Anuncios'); return; }
     const txt = (document.getElementById('broadcast-input').value || '').trim();
     if (!txt) return;
     if (!fbDb) { showShopToast('⚠️ Esperando conexión con Firebase'); return; }
