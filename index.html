@@ -886,6 +886,7 @@
         <span class="role-pill admin hidden" id="hud-role-badge" title="Rol activo en producción">👑 ADMIN</span>
         <button class="hud-btn hidden" id="btn-open-user-mgmt" title="Panel de Gestión de Usuarios, Roles y Permisos">👥 Gestión</button>
         <button class="hud-btn" id="btn-open-db" title="Base de datos Firebase, Roles y Moderación">🔗 DB</button>
+        <button class="hud-btn" id="btn-logout-main" title="Cerrar sesión y cambiar de cuenta" style="border-color:rgba(244,63,94,0.65); color:#fda4af;">🚪 Cerrar sesión</button>
         <button class="hud-btn active" id="btn-sound" title="Audio">🔊</button>
         <div class="vol-control-pill" title="Subir o bajar volumen (50% = medio)">
           <button class="vol-step-btn" id="btn-vol-down" aria-label="Bajar volumen">−</button>
@@ -1628,6 +1629,7 @@
   let syncDebounceTimer = null;
   let syncInFlight = false;
   let activeDbListeners = [];
+  let staffDbListeners = [];
   let authUnsubscribe = null;
   let cachedRolesMap = {};
   let cachedPresenceMap = {};
@@ -1777,11 +1779,19 @@
     }
   }
 
+  function detachStaffListeners() {
+    staffDbListeners.forEach(({ ref, event, cb }) => {
+      try { ref.off(event, cb); } catch (e) {}
+    });
+    staffDbListeners = [];
+  }
+
   function detachRealtimeListeners() {
     if (typeof authUnsubscribe === 'function') {
       try { authUnsubscribe(); } catch (e) {}
       authUnsubscribe = null;
     }
+    detachStaffListeners();
     activeDbListeners.forEach(({ ref, event, cb }) => {
       try { ref.off(event, cb); } catch (e) {}
     });
@@ -1794,10 +1804,11 @@
   }
 
   function attachStaffRealtimeSync() {
+    detachStaffListeners();
     if (!fbDb || (currentRole !== 'admin' && currentRole !== 'moderator')) return;
     const rolesRef = fbDb.ref(DB_NAMESPACE + '/roles');
     const presRef = fbDb.ref(DB_NAMESPACE + '/presence');
-    trackListener(rolesRef, 'value', (snap) => {
+    const onRoles = (snap) => {
       cachedRolesMap = snap.val() || {};
       if (currentUid && cachedRolesMap[currentUid]) {
         const me = cachedRolesMap[currentUid];
@@ -1810,12 +1821,18 @@
       }
       renderRbacUsersList();
       renderUserManagementModal();
-    });
-    trackListener(presRef, 'value', (snap) => {
+    };
+    const onPres = (snap) => {
       cachedPresenceMap = snap.val() || {};
       renderRbacUsersList();
       renderUserManagementModal();
-    });
+    };
+    rolesRef.on('value', onRoles);
+    presRef.on('value', onPres);
+    staffDbListeners.push(
+      { ref: rolesRef, event: 'value', cb: onRoles },
+      { ref: presRef, event: 'value', cb: onPres }
+    );
   }
 
   async function resolveAndSyncUserRole(user) {
@@ -7202,6 +7219,77 @@
     document.getElementById('start-modal').classList.add('hidden');
     enterPlazaMode();
     pushConsoleLog('✨ Bienvenida a ' + getDept().title + '. Entra a tu tienda o compite en las campañas 3D.');
+  }
+
+  async function performSignOut() {
+    if (syncDebounceTimer) {
+      clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = null;
+    }
+    try { audio.stopBattleBeat(); } catch (e) {}
+    state.battle = null;
+
+    if (fbDb && currentUid) {
+      try {
+        await fbDb.ref(DB_NAMESPACE + '/presence/' + currentUid).set({
+          online: false,
+          email: currentEmail || '',
+          shopName: state.shopName || '',
+          role: currentRole || 'user',
+          lastSeen: Date.now()
+        });
+      } catch (e) {}
+    }
+
+    // Desconectar solo listeners de staff; mantener activos .info/connected, broadcast y nationalQueens
+    detachStaffListeners();
+
+    currentUid = '';
+    currentEmail = '';
+    currentRole = 'guest';
+    currentPermissions = { canCreateUsers: false, canSuspendUsers: false, canBroadcast: false, canAuditScores: false };
+    cachedRolesMap = {};
+    cachedPresenceMap = {};
+    sagaCloudWorlds = {};
+    pendingPasswordChange = false;
+
+    if (fbAuth && fbAuth.currentUser) {
+      try { await fbAuth.signOut(); } catch (e) {}
+    }
+
+    // Reiniciar estado local de partida para evitar mezclar datos con la siguiente cuenta
+    state.shopName = 'Boutique Comercial 24K';
+    const shopInp = document.getElementById('inp-shop-name');
+    if (shopInp) shopInp.value = state.shopName;
+    initDepartmentData();
+
+    closeAllModals();
+    const adminPassModal = document.getElementById('admin-pass-modal');
+    if (adminPassModal) adminPassModal.classList.add('hidden');
+    const battleUi = document.getElementById('battle-ui');
+    if (battleUi) battleUi.classList.remove('active');
+
+    state.mode = 'title';
+    updateModeUI();
+    updateRoleUI();
+    updateHUD();
+
+    const passEl = document.getElementById('login-pass');
+    if (passEl) passEl.value = '';
+    const msgEl = document.getElementById('login-msg');
+    if (msgEl) {
+      msgEl.style.color = '#6ee7b7';
+      msgEl.textContent = '✅ Sesión cerrada correctamente. Ingresa con otra cuenta cuando gustes.';
+    }
+    const startModal = document.getElementById('start-modal');
+    if (startModal) startModal.classList.remove('hidden');
+  }
+
+  const btnLogoutMain = document.getElementById('btn-logout-main');
+  if (btnLogoutMain) {
+    btnLogoutMain.addEventListener('click', () => {
+      performSignOut();
+    });
   }
 
   document.getElementById('btn-start-play').addEventListener('click', async () => {
